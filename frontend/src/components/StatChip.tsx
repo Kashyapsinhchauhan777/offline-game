@@ -27,8 +27,8 @@ export function StatChip({ icon, label, value, gradient, testID }: Props) {
         <Ionicons name={icon as any} size={18} color="#fff" />
       </LinearGradient>
       <View style={{ flex: 1 }}>
-        <Text style={[styles.label, { color: palette.textTertiary }]}>{label}</Text>
-        <Text style={[styles.value, { color: palette.textPrimary }]}>{value}</Text>
+        <Text style={[styles.label, { color: palette.textTertiary }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
+        <Text style={[styles.value, { color: palette.textPrimary }]} numberOfLines={1}>{value}</Text>
       </View>
     </View>
   );
@@ -52,9 +52,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   label: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "700",
-    letterSpacing: 1,
+    letterSpacing: 0.5,
     textTransform: "uppercase",
   },
   value: {

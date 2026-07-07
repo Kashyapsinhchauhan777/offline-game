@@ -97,7 +97,7 @@ export const FUTURE_GAMES: GameDef[] = [
   { id: "word_search", name: "Word Search", icon: "search-outline", gradient: ["#ff9a9e", "#fecfef"], category: "brain", tagline: "Coming soon", route: null, locked: true },
   { id: "hangman", name: "Hangman", icon: "text-outline", gradient: ["#ffecd2", "#fcb69f"], category: "brain", tagline: "Coming soon", route: null, locked: true },
   { id: "dots_boxes", name: "Dots & Boxes", icon: "ellipsis-horizontal-outline", gradient: ["#84fab0", "#8fd3f4"], category: "brain", tagline: "Coming soon", route: null, locked: true },
-  { id: "hex2048", name: "2048 Hex", icon: "hexagon-outline", gradient: ["#a1c4fd", "#c2e9fb"], category: "puzzle", tagline: "Coming soon", route: null, locked: true },
+  { id: "hex2048", name: "2048 Hex", icon: "apps-outline", gradient: ["#a1c4fd", "#c2e9fb"], category: "puzzle", tagline: "Coming soon", route: null, locked: true },
   { id: "brick_breaker", name: "Brick Breaker", icon: "browsers-outline", gradient: ["#d4fc79", "#96e6a1"], category: "arcade", tagline: "Coming soon", route: null, locked: true },
   { id: "color_match", name: "Color Match", icon: "color-palette-outline", gradient: ["#f6d365", "#fda085"], category: "puzzle", tagline: "Coming soon", route: null, locked: true },
   { id: "ball_sort", name: "Ball Sort", icon: "tennisball-outline", gradient: ["#5ee7df", "#b490ca"], category: "puzzle", tagline: "Coming soon", route: null, locked: true },

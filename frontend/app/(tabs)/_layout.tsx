@@ -25,8 +25,7 @@ export default function TabsLayout() {
       screenOptions={{ headerShown: false, animation: "shift" }}
       tabBar={({ state, navigation }) => (
         <View
-          pointerEvents="box-none"
-          style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}
+          style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 12), pointerEvents: "box-none" }]}
         >
           <View
             style={[

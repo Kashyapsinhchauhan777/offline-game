@@ -81,14 +81,14 @@ export default function HomeScreen() {
           <StatChip
             testID="games-played-stat"
             icon="game-controller"
-            label="Played"
+            label="Games"
             value={data.totalGamesPlayed}
             gradient={["#7579FF", "#B224EF"]}
           />
           <StatChip
             testID="achievements-stat"
             icon="trophy"
-            label="Awards"
+            label="Wins"
             value={data.unlockedAchievements.length}
             gradient={["#F76B1C", "#FAD961"]}
           />
