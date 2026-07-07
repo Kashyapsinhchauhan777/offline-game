@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { GestureDetector, Gesture } from "react-native-gesture-handler";
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withSequence, withTiming } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 
 import { GameShell } from "@/src/components/GameShell";
@@ -14,6 +14,7 @@ import { RADIUS, SPACING } from "@/src/theme/colors";
 import { usePlayerData } from "@/src/store/player-data";
 import { haptic } from "@/src/utils/haptics";
 import { anyMove, emptyBoard, fits, GRID_SIZE, Piece, place, randomPiece } from "@/src/games/block-blast/engine";
+import { CellBurst, ComboPopup, FloatingScore } from "@/src/games/block-blast/effects";
 
 const GAME_ID = "block_blast";
 const GRADIENT: [string, string] = ["#B224EF", "#7579FF"];
@@ -101,6 +102,12 @@ export default function BlockBlastScreen() {
   const [modalOpen, setModalOpen] = useState(false);
   const [ended, setEnded] = useState(false);
   const [hoverCell, setHoverCell] = useState<[number, number] | null>(null);
+  const [bursts, setBursts] = useState<{ id: number; row: number; col: number; color: [string, string]; delay: number }[]>([]);
+  const [comboAnim, setComboAnim] = useState<{ id: number; count: number } | null>(null);
+  const [floatingScores, setFloatingScores] = useState<{ id: number; x: number; y: number; value: string; color: string }[]>([]);
+  const effectIdRef = useRef(0);
+  const shake = useSharedValue(0);
+  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
 
   const boardOriginRef = useRef<{ x: number; y: number } | null>(null);
   const boardRef = useRef<View>(null);
@@ -121,6 +128,9 @@ export default function BlockBlastScreen() {
     setCombo(0);
     setEnded(false);
     setModalOpen(false);
+    setBursts([]);
+    setComboAnim(null);
+    setFloatingScores([]);
   };
 
   const refillTray = useCallback((next: (Piece | null)[]) => {
@@ -153,11 +163,77 @@ export default function BlockBlastScreen() {
     const [r, c] = target;
     if (!fits(board, piece, r, c)) return;
     const res = place(board, piece, r, c);
+
+    // Compute cells that were cleared for the burst effect
+    const clearedCells: [number, number][] = [];
+    if (res.lines > 0) {
+      for (let rr = 0; rr < GRID_SIZE; rr++) {
+        for (let cc = 0; cc < GRID_SIZE; cc++) {
+          if (board[rr][cc] === 1 && res.board[rr][cc] === 0) {
+            clearedCells.push([rr, cc]);
+          }
+        }
+      }
+      // Also include the piece's own cells if they got cleared
+      for (const [dr, dc] of piece.shape) {
+        if (res.board[r + dr][c + dc] === 0) {
+          clearedCells.push([r + dr, c + dc]);
+        }
+      }
+    }
+
     setBoard(res.board);
     haptic(res.lines > 0 ? "success" : "light", data.settings.vibrationEnabled);
     const gained = piece.shape.length + res.lines * 20 + (res.lines > 1 ? res.lines * 10 : 0) + combo * 5;
     setScore((s) => s + gained);
-    setCombo(res.lines > 0 ? combo + 1 : 0);
+    const newCombo = res.lines > 0 ? combo + 1 : 0;
+    setCombo(newCombo);
+
+    // Burst animation for cleared cells
+    if (clearedCells.length > 0) {
+      const seen = new Set<string>();
+      const newBursts = clearedCells
+        .filter(([rr, cc]) => {
+          const k = `${rr}-${cc}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        })
+        .map(([rr, cc]) => ({
+          id: ++effectIdRef.current,
+          row: rr,
+          col: cc,
+          color: piece.color,
+          delay: (Math.abs(rr - r) + Math.abs(cc - c)) * 15,
+        }));
+      setBursts((prev) => [...prev, ...newBursts]);
+      // Screen shake on big clears
+      if (res.lines >= 2 || newCombo >= 2) {
+        shake.value = withSequence(
+          withTiming(-6, { duration: 60 }),
+          withTiming(6, { duration: 60 }),
+          withTiming(-4, { duration: 50 }),
+          withTiming(0, { duration: 50 }),
+        );
+      }
+    }
+    // Combo popup
+    if (newCombo >= 2) {
+      setComboAnim({ id: ++effectIdRef.current, count: newCombo });
+    }
+    // Floating score at piece drop location
+    if (gained > 0) {
+      setFloatingScores((prev) => [
+        ...prev,
+        {
+          id: ++effectIdRef.current,
+          x: gap + c * (cellSize + gap) + cellSize / 2 - 12,
+          y: gap + r * (cellSize + gap),
+          value: `+${gained}`,
+          color: res.lines > 0 ? "#FFD700" : "#4FACFE",
+        },
+      ]);
+    }
     const nextTray = tray.map((p) => (p && p.id === piece.id ? null : p));
     const finalTray = refillTray(nextTray);
     setTray(finalTray);
@@ -212,41 +288,75 @@ export default function BlockBlastScreen() {
         ]}
       />
       <View style={{ alignItems: "center", marginTop: SPACING.md }}>
-        <View
-          ref={boardRef}
-          onLayout={() => {
-            setTimeout(() => {
-              boardRef.current?.measureInWindow((x, y) => {
-                boardOriginRef.current = { x, y };
-              });
-            }, 100);
-          }}
-          testID="block-board"
-          style={[styles.board, { width: boardSize, height: boardSize, backgroundColor: palette.surfaceElevated, borderColor: palette.surfaceGlassBorder, padding: gap }]}
-        >
-          {Array.from({ length: GRID_SIZE }).map((_, r) => (
-            <View key={r} style={{ flexDirection: "row" }}>
-              {Array.from({ length: GRID_SIZE }).map((__, c) => {
-                const filled = board[r][c] === 1;
-                const isHover = hoverSet.has(`${r}-${c}`);
-                return (
-                  <View
-                    key={c}
-                    style={{
-                      width: cellSize,
-                      height: cellSize,
-                      margin: gap / 2,
-                      borderRadius: 4,
-                      backgroundColor: filled ? "#7579FF" : isHover ? palette.accentSecondary + "55" : palette.surfaceBase,
-                      borderWidth: filled ? 0 : StyleSheet.hairlineWidth,
-                      borderColor: palette.surfaceGlassBorder,
-                    }}
-                  />
-                );
-              })}
-            </View>
-          ))}
-        </View>
+        <Animated.View style={shakeStyle}>
+          <View
+            ref={boardRef}
+            onLayout={() => {
+              setTimeout(() => {
+                boardRef.current?.measureInWindow((x, y) => {
+                  boardOriginRef.current = { x, y };
+                });
+              }, 100);
+            }}
+            testID="block-board"
+            style={[styles.board, { width: boardSize, height: boardSize, backgroundColor: palette.surfaceElevated, borderColor: palette.surfaceGlassBorder, padding: gap }]}
+          >
+            {Array.from({ length: GRID_SIZE }).map((_, r) => (
+              <View key={r} style={{ flexDirection: "row" }}>
+                {Array.from({ length: GRID_SIZE }).map((__, c) => {
+                  const filled = board[r][c] === 1;
+                  const isHover = hoverSet.has(`${r}-${c}`);
+                  return (
+                    <View
+                      key={c}
+                      style={{
+                        width: cellSize,
+                        height: cellSize,
+                        margin: gap / 2,
+                        borderRadius: 4,
+                        backgroundColor: filled ? "#7579FF" : isHover ? palette.accentSecondary + "55" : palette.surfaceBase,
+                        borderWidth: filled ? 0 : StyleSheet.hairlineWidth,
+                        borderColor: palette.surfaceGlassBorder,
+                      }}
+                    />
+                  );
+                })}
+              </View>
+            ))}
+            {/* Line clear bursts */}
+            {bursts.map((b) => (
+              <CellBurst
+                key={b.id}
+                x={gap + b.col * (cellSize + gap)}
+                y={gap + b.row * (cellSize + gap)}
+                size={cellSize}
+                color={b.color}
+                delay={b.delay}
+                onDone={() => setBursts((prev) => prev.filter((x) => x.id !== b.id))}
+              />
+            ))}
+            {/* Floating score popups */}
+            {floatingScores.map((f) => (
+              <FloatingScore
+                key={f.id}
+                x={f.x}
+                y={f.y}
+                value={f.value}
+                color={f.color}
+                onDone={() => setFloatingScores((prev) => prev.filter((x) => x.id !== f.id))}
+              />
+            ))}
+            {/* Combo popup */}
+            {comboAnim ? (
+              <ComboPopup
+                key={comboAnim.id}
+                count={comboAnim.count}
+                boardWidth={boardSize}
+                onDone={() => setComboAnim(null)}
+              />
+            ) : null}
+          </View>
+        </Animated.View>
 
         <View style={styles.tray}>
           {tray.map((p, i) => {

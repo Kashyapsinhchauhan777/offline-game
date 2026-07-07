@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -10,7 +10,9 @@ import { useTheme } from "@/src/theme/ThemeContext";
 import { RADIUS, SPACING } from "@/src/theme/colors";
 import { usePlayerData } from "@/src/store/player-data";
 import { haptic } from "@/src/utils/haptics";
-import { Bottle, CAPACITY, COLORS, findHint, generateLevel, isSolved, pour } from "@/src/games/water-sort/engine";
+import { Bottle, CAPACITY, findHint, generateLevel, isSolved, pour } from "@/src/games/water-sort/engine";
+import { AnimatedBottle } from "@/src/games/water-sort/AnimatedBottle";
+import { LiquidStream } from "@/src/games/water-sort/LiquidStream";
 
 const GAME_ID = "water_sort";
 const GRADIENT: [string, string] = ["#43E97B", "#38F9D7"];
@@ -18,6 +20,22 @@ const GRADIENT: [string, string] = ["#43E97B", "#38F9D7"];
 function colorCountForLevel(level: number): number {
   return Math.min(9, 4 + Math.floor((level - 1) / 2));
 }
+
+function isBottleComplete(b: Bottle): boolean {
+  return b.length === CAPACITY && b.every((v) => v === b[0]);
+}
+
+interface StreamState {
+  id: number;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  color: number;
+  amount: number;
+}
+
+let streamCounter = 0;
 
 export default function WaterSortScreen() {
   const { palette } = useTheme();
@@ -30,10 +48,25 @@ export default function WaterSortScreen() {
   const [moves, setMoves] = useState(0);
   const [hintPair, setHintPair] = useState<[number, number] | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [pourAnim, setPourAnim] = useState<{ from: number; to: number } | null>(null);
+  const [streams, setStreams] = useState<StreamState[]>([]);
+  const [flashCompleted, setFlashCompleted] = useState<Set<number>>(new Set());
+  const [receivingIdx, setReceivingIdx] = useState<number | null>(null);
 
   const numBottles = bottles.length;
-  const bottleWidth = Math.max(48, Math.min(64, (width - SPACING.lg * 2) / Math.min(6, numBottles) - 8));
+  const bottleWidth = Math.max(44, Math.min(60, (width - SPACING.lg * 2) / Math.min(6, numBottles) - 10));
   const bottleHeight = bottleWidth * 3.2;
+  const rowSize = numBottles <= 6 ? numBottles : Math.ceil(numBottles / 2);
+
+  const bottlePositions = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const rowsRef = useRef<View>(null);
+
+  const measureBottle = (idx: number) => (e: any) => {
+    // e.nativeEvent.layout gives x,y relative to parent row. We'll use pageX,pageY via measureInWindow after mount.
+    const layout = e.nativeEvent.layout;
+    // Store relative x within the row wrapper — we recompute absolute in effect below.
+    bottlePositions.current.set(idx, { x: layout.x + layout.width / 2, y: layout.y + layout.height / 3 });
+  };
 
   const newLevel = useCallback((lv: number) => {
     setLevel(lv);
@@ -43,9 +76,66 @@ export default function WaterSortScreen() {
     setMoves(0);
     setHintPair(null);
     setModalOpen(false);
+    setPourAnim(null);
+    setStreams([]);
+    setFlashCompleted(new Set());
+    setReceivingIdx(null);
+    bottlePositions.current.clear();
   }, []);
 
+  const performPour = useCallback((fromIdx: number, toIdx: number) => {
+    if (pourAnim) return; // don't interrupt
+    const next = pour(bottles, fromIdx, toIdx);
+    if (!next) {
+      haptic("warning", data.settings.vibrationEnabled);
+      return;
+    }
+    // Compute stream visuals
+    const fromPos = bottlePositions.current.get(fromIdx);
+    const toPos = bottlePositions.current.get(toIdx);
+    const color = bottles[fromIdx][bottles[fromIdx].length - 1];
+    const amount = bottles[fromIdx].length + next[toIdx].length - (bottles[toIdx].length + next[fromIdx].length);
+    if (fromPos && toPos) {
+      streamCounter += 1;
+      const stream: StreamState = {
+        id: streamCounter,
+        fromX: fromPos.x,
+        fromY: fromPos.y - bottleHeight * 0.35,
+        toX: toPos.x,
+        toY: toPos.y - bottleHeight * 0.1,
+        color,
+        amount: Math.max(1, amount),
+      };
+      setStreams((s) => [...s, stream]);
+    }
+    setPourAnim({ from: fromIdx, to: toIdx });
+    setReceivingIdx(toIdx);
+    setHistory((h) => [...h.slice(-15), bottles]);
+    setMoves((m) => m + 1);
+    haptic("light", data.settings.vibrationEnabled);
+    // Commit bottles state after brief pour delay so the source visibly tilts first
+    setTimeout(() => {
+      setBottles(next);
+      // Flash bottles that just completed
+      const newlyComplete = new Set<number>();
+      next.forEach((b, i) => {
+        if (isBottleComplete(b) && !isBottleComplete(bottles[i])) newlyComplete.add(i);
+      });
+      if (newlyComplete.size) {
+        setFlashCompleted(newlyComplete);
+        haptic("success", data.settings.vibrationEnabled);
+        setTimeout(() => setFlashCompleted(new Set()), 900);
+      }
+    }, 260);
+    // clear pour anim + receiving flash
+    setTimeout(() => {
+      setPourAnim(null);
+      setReceivingIdx(null);
+    }, 700);
+  }, [bottles, pourAnim, data.settings.vibrationEnabled, bottleHeight]);
+
   const tap = (idx: number) => {
+    if (pourAnim) return;
     setHintPair(null);
     if (selected === null) {
       if (bottles[idx].length === 0) return;
@@ -57,16 +147,9 @@ export default function WaterSortScreen() {
       setSelected(null);
       return;
     }
-    const next = pour(bottles, selected, idx);
-    if (next) {
-      setHistory((h) => [...h.slice(-15), bottles]);
-      setBottles(next);
-      setMoves((m) => m + 1);
-      haptic("light", data.settings.vibrationEnabled);
-    } else {
-      haptic("warning", data.settings.vibrationEnabled);
-    }
+    const from = selected;
     setSelected(null);
+    performPour(from, idx);
   };
 
   useEffect(() => {
@@ -75,13 +158,13 @@ export default function WaterSortScreen() {
       const coins = 20 + level * 5;
       (async () => {
         await recordGame(GAME_ID, { score, win: true, coinsEarned: coins });
-        setTimeout(() => setModalOpen(true), 400);
+        setTimeout(() => setModalOpen(true), 700);
       })();
     }
   }, [bottles, moves, level, recordGame]);
 
   const undo = () => {
-    if (history.length === 0) return;
+    if (history.length === 0 || pourAnim) return;
     const last = history[history.length - 1];
     setHistory((h) => h.slice(0, -1));
     setBottles(last);
@@ -91,7 +174,7 @@ export default function WaterSortScreen() {
   };
 
   const hint = () => {
-    if (data.coins < 5) {
+    if (data.coins < 5 || pourAnim) {
       haptic("warning", data.settings.vibrationEnabled);
       return;
     }
@@ -106,19 +189,27 @@ export default function WaterSortScreen() {
   const restart = () => newLevel(level);
   const nextLevel = () => newLevel(level + 1);
 
-  // Split bottles into 2 rows if there are many
-  const rowSize = numBottles <= 6 ? numBottles : Math.ceil(numBottles / 2);
   const rows = useMemo(() => {
     const arr: Bottle[][] = [];
     for (let i = 0; i < bottles.length; i += rowSize) arr.push(bottles.slice(i, i + rowSize));
     return arr;
   }, [bottles, rowSize]);
 
+  const targetOffsetX = (fromIdx: number, toIdx: number): number => {
+    const fromPos = bottlePositions.current.get(fromIdx);
+    const toPos = bottlePositions.current.get(toIdx);
+    if (!fromPos || !toPos) return 0;
+    return toPos.x - fromPos.x;
+  };
+
+  const completedCount = bottles.filter(isBottleComplete).length;
+  const nonEmpty = bottles.filter((b) => b.length > 0).length;
+
   return (
     <GameShell
       testID="game-water-sort"
       title={`Water Sort · Lv ${level}`}
-      subtitle={`${moves} moves · ${bottles.filter((b) => b.length === CAPACITY && b.every((v) => v === b[0])).length}/${bottles.filter((b) => b.length > 0).length} sorted`}
+      subtitle={`${moves} moves · ${completedCount}/${nonEmpty} sorted`}
       gradient={GRADIENT}
       right={
         <PressableScale testID="water-restart" onPress={restart} hapticKind="light">
@@ -136,7 +227,10 @@ export default function WaterSortScreen() {
         ]}
       />
 
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: SPACING.md }}>
+      <View
+        ref={rowsRef}
+        style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: SPACING.md }}
+      >
         {rows.map((row, rIdx) => {
           const startIdx = rIdx * rowSize;
           return (
@@ -145,55 +239,54 @@ export default function WaterSortScreen() {
                 const idx = startIdx + i;
                 const isSel = selected === idx;
                 const isHint = hintPair && (hintPair[0] === idx || hintPair[1] === idx);
+                const complete = isBottleComplete(b);
+                const flash = flashCompleted.has(idx);
+                const pouringFrom = pourAnim?.from === idx;
+                const pouringInto = receivingIdx === idx;
                 return (
-                  <PressableScale
+                  <View
                     key={idx}
+                    onLayout={measureBottle(idx)}
                     testID={`bottle-${idx}`}
-                    onPress={() => tap(idx)}
-                    hapticKind="none"
-                    scaleTo={0.94}
                   >
-                    <View
-                      style={[
-                        styles.bottle,
-                        {
-                          width: bottleWidth,
-                          height: bottleHeight,
-                          borderColor: isSel ? palette.accentPrimary : isHint ? palette.coinGold : palette.textTertiary,
-                          borderWidth: isSel || isHint ? 3 : 2,
-                          transform: [{ translateY: isSel ? -14 : 0 }],
-                          backgroundColor: palette.surfaceBase,
-                        },
-                      ]}
-                    >
-                      {/* liquid layers from bottom to top */}
-                      {b.map((c, layer) => {
-                        const layerHeight = (bottleHeight - 12) / CAPACITY;
-                        return (
-                          <View
-                            key={layer}
-                            style={{
-                              position: "absolute",
-                              left: 4,
-                              right: 4,
-                              bottom: 4 + layer * layerHeight,
-                              height: layerHeight,
-                              backgroundColor: COLORS[c],
-                              borderTopLeftRadius: layer === b.length - 1 ? 6 : 0,
-                              borderTopRightRadius: layer === b.length - 1 ? 6 : 0,
-                              borderBottomLeftRadius: layer === 0 ? bottleWidth / 2 : 0,
-                              borderBottomRightRadius: layer === 0 ? bottleWidth / 2 : 0,
-                            }}
-                          />
-                        );
-                      })}
-                    </View>
-                  </PressableScale>
+                    <AnimatedBottle
+                      bottle={b}
+                      index={idx}
+                      width={bottleWidth}
+                      height={bottleHeight}
+                      selected={isSel}
+                      hinted={!!isHint}
+                      completed={complete}
+                      onPress={() => tap(idx)}
+                      pouring={pouringFrom && pourAnim ? { toIndex: pourAnim.to } : null}
+                      pouringInto={pouringInto}
+                      isCompletedFlash={flash}
+                      targetOffsetX={pouringFrom && pourAnim ? targetOffsetX(pourAnim.from, pourAnim.to) : 0}
+                      borderColor={palette.textTertiary}
+                      bgColor={palette.surfaceBase}
+                      outlineDefault={palette.textTertiary}
+                    />
+                  </View>
                 );
               })}
             </View>
           );
         })}
+
+        {/* Liquid streams overlay — positioned absolutely over the rows container */}
+        {streams.map((s) => (
+          <View key={s.id} style={StyleSheet.absoluteFill} pointerEvents="none">
+            <LiquidStream
+              fromX={s.fromX}
+              fromY={s.fromY}
+              toX={s.toX}
+              toY={s.toY}
+              color={s.color}
+              amount={s.amount}
+              onDone={() => setStreams((all) => all.filter((x) => x.id !== s.id))}
+            />
+          </View>
+        ))}
       </View>
 
       <View style={styles.actions}>
@@ -234,13 +327,6 @@ export default function WaterSortScreen() {
 
 const styles = StyleSheet.create({
   iconBtn: { width: 44, height: 44, borderRadius: RADIUS.md, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  bottle: {
-    borderWidth: 2,
-    borderRadius: 12,
-    overflow: "hidden",
-    borderTopLeftRadius: 4,
-    borderTopRightRadius: 4,
-  },
   actions: {
     flexDirection: "row",
     gap: SPACING.sm,
