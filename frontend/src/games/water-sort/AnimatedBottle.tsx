@@ -24,10 +24,10 @@ interface Props {
   hinted: boolean;
   completed: boolean; // full & single color
   onPress: () => void;
-  pouring: { toIndex: number } | null; // when this bottle is currently pouring, plus target
+  pouring: { toIndex: number; direction: 1 | -1 } | null; // when this bottle is currently pouring; direction: +1 pour right, -1 pour left
   pouringInto: boolean; // when this bottle is currently receiving a pour
   isCompletedFlash: boolean; // just became complete
-  targetOffsetX: number; // horizontal delta to destination bottle (for tilt lean)
+  targetOffsetX: number; // horizontal delta to destination bottle (visual translate)
   borderColor: string;
   bgColor: string;
   outlineDefault: string;
@@ -78,8 +78,9 @@ export function AnimatedBottle({
   // Pour animation: rise, translate toward destination, tilt, then return
   useEffect(() => {
     if (!pouring) return;
-    // Bias tilt direction based on destination side
-    const dir = targetOffsetX >= 0 ? 1 : -1;
+    // Use the direction sign passed in from the parent (index-based), which is reliable
+    // regardless of onLayout position readings.
+    const dir = pouring.direction;
     const tiltAngle = 45 * dir;
     lift.value = withSpring(-40, { damping: 15, stiffness: 200 });
     shift.value = withTiming(targetOffsetX * 0.5, { duration: 260 });

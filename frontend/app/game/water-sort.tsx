@@ -202,6 +202,18 @@ export default function WaterSortScreen() {
     return toPos.x - fromPos.x;
   };
 
+  // Direction of tilt: +1 = pour to the right, -1 = pour to the left.
+  // We prefer the actual pixel positions (stored via onLayout) when both are known,
+  // and fall back to index comparison so it always resolves to a valid direction.
+  const tiltDirection = (fromIdx: number, toIdx: number): 1 | -1 => {
+    const fromPos = bottlePositions.current.get(fromIdx);
+    const toPos = bottlePositions.current.get(toIdx);
+    if (fromPos && toPos && Math.abs(toPos.x - fromPos.x) > 4) {
+      return toPos.x > fromPos.x ? 1 : -1;
+    }
+    return toIdx > fromIdx ? 1 : -1;
+  };
+
   const completedCount = bottles.filter(isBottleComplete).length;
   const nonEmpty = bottles.filter((b) => b.length > 0).length;
 
@@ -258,7 +270,7 @@ export default function WaterSortScreen() {
                       hinted={!!isHint}
                       completed={complete}
                       onPress={() => tap(idx)}
-                      pouring={pouringFrom && pourAnim ? { toIndex: pourAnim.to } : null}
+                      pouring={pouringFrom && pourAnim ? { toIndex: pourAnim.to, direction: tiltDirection(pourAnim.from, pourAnim.to) } : null}
                       pouringInto={pouringInto}
                       isCompletedFlash={flash}
                       targetOffsetX={pouringFrom && pourAnim ? targetOffsetX(pourAnim.from, pourAnim.to) : 0}

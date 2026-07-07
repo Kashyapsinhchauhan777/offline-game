@@ -53,6 +53,7 @@ export default function SettingsScreen() {
   const { palette, mode, preference, setPreference } = useTheme();
   const { data, updateSettings, resetAll } = usePlayerData();
   const insets = useSafeAreaInsets();
+  const [languageOpen, setLanguageOpen] = useState(false);
 
   const shareApp = async () => {
     try {
@@ -168,6 +169,7 @@ export default function SettingsScreen() {
             icon="language-outline"
             label="Language"
             sub={data.settings.language}
+            onPress={() => setLanguageOpen(true)}
             right={<Ionicons name="chevron-forward" size={16} color={palette.textTertiary} />}
           />
         </Group>
@@ -195,6 +197,16 @@ export default function SettingsScreen() {
           Arcadia Offline · v1.0.0 · Made with ♥
         </Text>
       </ScrollView>
+
+      <LanguagePicker
+        visible={languageOpen}
+        current={data.settings.language}
+        onSelect={(label) => {
+          updateSettings({ language: label });
+          setLanguageOpen(false);
+        }}
+        onClose={() => setLanguageOpen(false)}
+      />
     </SafeAreaView>
   );
 }
