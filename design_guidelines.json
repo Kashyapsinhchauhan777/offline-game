@@ -1,0 +1,219 @@
+{
+  "project_name": "Arcadia Offline",
+  "app_type": "mobile_web_app",
+  "theme": {
+    "primary_mode": "dark",
+    "supported_modes": ["dark", "light"],
+    "archetype": "Archetype 5 (Luxury) + Archetype 7 (Electric & Neon)",
+    "description": "Premium Dark Arcade vibe. High-end, moody base (Dark Indigo/Midnight) with vivid, distinct neon/jewel tone accents for each game. Glassmorphism is used for structural chrome (nav, modals) while content rests on high-contrast solid surfaces."
+  },
+  "global_colors": {
+    "dark": {
+      "background": "#05050A",
+      "surface_base": "#0A0A12",
+      "surface_glass": "rgba(255, 255, 255, 0.03)",
+      "surface_glass_border": "rgba(255, 255, 255, 0.08)",
+      "text_primary": "#FFFFFF",
+      "text_secondary": "#A0A0AB",
+      "text_tertiary": "#6B6B78",
+      "accent_primary": "#FF2E63",
+      "accent_secondary": "#08D9D6",
+      "success": "#00E676",
+      "warning": "#FFEA00",
+      "error": "#FF1744",
+      "coin_gold": "#FFD700"
+    },
+    "light": {
+      "background": "#F5F5F7",
+      "surface_base": "#FFFFFF",
+      "surface_glass": "rgba(0, 0, 0, 0.03)",
+      "surface_glass_border": "rgba(0, 0, 0, 0.08)",
+      "text_primary": "#05050A",
+      "text_secondary": "#4A4A52",
+      "text_tertiary": "#8A8A93",
+      "accent_primary": "#FF2E63",
+      "accent_secondary": "#08D9D6",
+      "success": "#00C853",
+      "warning": "#FFAB00",
+      "error": "#D50000",
+      "coin_gold": "#FFB300"
+    }
+  },
+  "typography": {
+    "fonts": {
+      "heading": "Outfit",
+      "body": "Manrope",
+      "mono": "JetBrains Mono"
+    },
+    "scale": {
+      "h1": "text-4xl tracking-tighter font-black",
+      "h2": "text-3xl tracking-tight font-bold",
+      "h3": "text-2xl tracking-tight font-bold",
+      "h4": "text-xl tracking-tight font-semibold",
+      "body_lg": "text-lg font-medium",
+      "body": "text-base font-normal",
+      "body_sm": "text-sm font-medium",
+      "overline": "text-xs tracking-[0.2em] uppercase font-bold"
+    }
+  },
+  "spacing_and_layout": {
+    "philosophy": "Generous Spacing. Use padding aggressively to give games room to breathe.",
+    "container_padding": "p-6 md:p-8",
+    "grid_gaps": "gap-6 md:gap-8",
+    "border_radius": {
+      "sm": "rounded-lg",
+      "md": "rounded-2xl",
+      "lg": "rounded-[32px]",
+      "full": "rounded-full"
+    },
+    "safe_area": "Account for mobile status bar and bottom home indicator using React Native SafeAreaView."
+  },
+  "components": {
+    "bottom_tab_navigator": {
+      "style": "Floating glassmorphism capsule",
+      "background": "surface_glass",
+      "backdrop_blur": "blur-xl",
+      "border": "1px solid surface_glass_border",
+      "border_radius": "rounded-full",
+      "margin": "mb-6 mx-6",
+      "active_icon_color": "accent_primary",
+      "inactive_icon_color": "text_tertiary"
+    },
+    "game_card": {
+      "aspect_ratio": "aspect-square",
+      "border_radius": "rounded-[32px]",
+      "shadow": "shadow-[0_8px_32px_rgba(0,0,0,0.24)]",
+      "layout": "Flex column, justify-between, p-5",
+      "overlay": "Gradient overlay from transparent to black/80 at the bottom for text legibility",
+      "interaction": "Scale down 0.98 on press",
+      "locked_state": {
+        "opacity": "opacity-50",
+        "filter": "grayscale(1)",
+        "icon": "Lock icon centered, large, rgba(255,255,255,0.5)"
+      }
+    },
+    "streak_card": {
+      "background": "Linear gradient (135deg, #1A1A24 0%, #0A0A12 100%)",
+      "border": "1px solid surface_glass_border",
+      "border_radius": "rounded-2xl",
+      "padding": "p-6",
+      "icon": "Fire icon (accent_primary)"
+    },
+    "glass_modal": {
+      "background": "surface_glass",
+      "backdrop_blur": "blur-2xl",
+      "border": "1px solid surface_glass_border",
+      "border_radius": "rounded-[40px]"
+    }
+  },
+  "game_specific_themes": [
+    {
+      "id": "tic_tac_toe",
+      "name": "Tic Tac Toe",
+      "gradient": ["#FF0076", "#590FB7"],
+      "icon": "grid-outline"
+    },
+    {
+      "id": "snake",
+      "name": "Snake",
+      "gradient": ["#00F2FE", "#4FACFE"],
+      "icon": "git-commit-outline"
+    },
+    {
+      "id": "memory_match",
+      "name": "Memory Match",
+      "gradient": ["#FAD961", "#F76B1C"],
+      "icon": "apps-outline"
+    },
+    {
+      "id": "2048",
+      "name": "2048",
+      "gradient": ["#FF0844", "#FFB199"],
+      "icon": "calculator-outline"
+    },
+    {
+      "id": "water_sort",
+      "name": "Water Sort Puzzle",
+      "gradient": ["#43E97B", "#38F9D7"],
+      "icon": "water-outline"
+    },
+    {
+      "id": "block_blast",
+      "name": "Block Blast",
+      "gradient": ["#B224EF", "#7579FF"],
+      "icon": "cube-outline"
+    },
+    {
+      "id": "flappy_bird",
+      "name": "Flappy Style",
+      "gradient": ["#F6D365", "#FDA085"],
+      "icon": "airplane-outline"
+    }
+  ],
+  "screens": {
+    "home_dashboard": {
+      "header": "Logo + User Avatar/Profile + Coin Balance",
+      "hero": "Streak Card (Daily streak, total games played, total achievements)",
+      "content": "CSS Grid / React Native FlatList (numColumns=2). First 7 are active games, next 20 are placeholder Game Cards with lock icons."
+    },
+    "games_library": {
+      "layout": "Vertical list or Grid with categories (Brain, Arcade, Puzzle)",
+      "card_style": "Horizontal layout for active games, showcasing high scores"
+    },
+    "achievements": {
+      "layout": "Grid of badges",
+      "badge_style": "Hexagon or circle, glowing if unlocked, dull/grey if locked. Shows title and progress bar."
+    },
+    "settings": {
+      "layout": "Grouped list with glassmorphism backgrounds for groups",
+      "toggles": "Custom switch component with accent_primary for ON state"
+    },
+    "game_over_modal": {
+      "style": "glass_modal covering screen",
+      "content": "Score, Best Score, Coins Earned, Replay Button, Home Button",
+      "animation": "Confetti particle effect if new high score"
+    }
+  },
+  "animations": {
+    "page_transition": "Fade and slight scale (0.95 -> 1.0)",
+    "card_press": "Scale down to 0.95, spring release",
+    "modal_enter": "Slide up from bottom + Fade in, spring physics",
+    "framerate_target": "60fps using React Native Reanimated"
+  },
+  "media_assets": {
+    "background_patterns": [
+      {
+        "category": "abstract_dark_neon_1",
+        "url": "https://images.unsplash.com/photo-1654198340681-a2e0fc449f1b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHw0fHxhYnN0cmFjdCUyMGRhcmslMjBuZW9uJTIwdGV4dHVyZXxlbnwwfHx8fDE3ODM0MDI1MzJ8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Black background with pink and blue swirl"
+      },
+      {
+        "category": "glassmorphism_bg",
+        "url": "https://images.unsplash.com/photo-1686425374911-e0d752e09806?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzB8MHwxfHNlYXJjaHw0fHxnbGFzc21vcnBoaXNtJTIwYmFja2dyb3VuZCUyMGRhcmt8ZW58MHx8fHwxNzgzNDAyNTMyfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Purple pink and blue gradient wave"
+      }
+    ],
+    "icons_library": "@expo/vector-icons (Ionicons preferred)"
+  },
+  "testing_attributes": {
+    "home_tab": "data-testid='tab-home'",
+    "games_tab": "data-testid='tab-games'",
+    "achievements_tab": "data-testid='tab-achievements'",
+    "settings_tab": "data-testid='tab-settings'",
+    "game_card": "data-testid='game-card-{game_id}'",
+    "play_button": "data-testid='play-button-{game_id}'",
+    "streak_card": "data-testid='streak-card'",
+    "theme_toggle": "data-testid='theme-toggle'"
+  },
+  "instructions_to_main_agent": [
+    "Use React Native Expo for the application structure.",
+    "Implement the UI using a custom theme system that toggles between the dark and light palettes defined.",
+    "For the bottom tab navigation, build a custom floating bar using glassmorphism (absolute positioning, blur view) rather than the default solid bottom tab.",
+    "For typography, use Expo Font to load 'Outfit' and 'Manrope' via Google Fonts URLs or local assets, avoiding the @expo-google-fonts package directly as requested.",
+    "Ensure the game card grid uses React Native's FlatList or ScrollView with wrapping, utilizing the defined aspect ratios and gradients.",
+    "All interactive elements must include the 'data-testid' attributes for testing.",
+    "Do not use generic 'Inter' for headings. Stick to 'Outfit'.",
+    "Do not use transparent headers without a blur view. Glassmorphism is required for anything floating over content.",
+    "For 20 placeholder games, generate generic names (e.g., 'Space Shooter', 'Racer', etc.) and render them with the locked_state styling."
+  ]
+}
